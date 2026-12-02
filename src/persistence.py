@@ -4,7 +4,7 @@ import json
 import os
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import PurePosixPath, Path
 from typing import Mapping
 
 from .app_state import AppState
@@ -28,10 +28,13 @@ def settings_path(
     if current_platform == "darwin":
         return user_home / "Library" / "Application Support" / "UnitConverter" / "settings.json"
 
-    config_home = Path(environment.get("XDG_CONFIG_HOME", user_home / ".config"))
-    if not config_home.is_absolute():
-        config_home = user_home / ".config"
-    return config_home / "unitconverter" / "settings.json"
+    # Evaluate XDG paths with POSIX semantics even when the tests run on
+    # Windows; ``Path("/config").is_absolute()`` is False on Windows because
+    # the path has no drive letter.
+    config_home = environment.get("XDG_CONFIG_HOME")
+    if not config_home or not PurePosixPath(config_home).is_absolute():
+        config_home = str(user_home / ".config")
+    return Path(config_home) / "unitconverter" / "settings.json"
 
 
 def _defaults_with_warning(message: str) -> tuple[AppState, str]:
