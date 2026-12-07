@@ -27,6 +27,10 @@ REFERENCE_BITS_PER_SECOND = {
 }
 
 
+def test_reference_table_covers_every_supported_data_rate_unit():
+    assert set(convert_data_rate.factors) == set(REFERENCE_BITS_PER_SECOND)
+
+
 @pytest.mark.parametrize("unit,expected", REFERENCE_BITS_PER_SECOND.items())
 def test_each_data_rate_unit_matches_bits_per_second(unit, expected):
     assert convert_data_rate.convert(1, unit, "bit/s") == pytest.approx(expected)

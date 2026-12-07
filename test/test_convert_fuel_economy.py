@@ -14,6 +14,10 @@ REFERENCE_L_PER_100KM = {
 }
 
 
+def test_reference_table_covers_every_supported_fuel_economy_unit():
+    assert set(convert_fuel_economy.factors) == set(REFERENCE_L_PER_100KM)
+
+
 @pytest.mark.parametrize("unit,expected", REFERENCE_L_PER_100KM.items())
 def test_each_fuel_economy_unit_matches_liters_per_100km(unit, expected):
     assert convert_fuel_economy.convert(1, unit, "l_per_100km") == pytest.approx(expected)

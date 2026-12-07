@@ -7,3 +7,8 @@ This implementation is split into three independently reviewable plans because t
 3. [Release and documentation](2026-10-25-release-and-documentation.md) modernizes CI, adds signed release paths and package checks, and updates user/maintainer instructions. It depends on plans 1 and 2.
 
 The signing portion can be implemented and checked without credentials, but successful signed publication requires maintainers to configure the Windows publisher certificate and Apple Developer ID/notarization secrets in repository settings.
+
+## Verified status (2026-12-07)
+
+- All tasks in the three split plans are checked, and `pytest -q` (225 tests) plus the fatal Flake8 command pass locally on Python 3.13.9; CI is green on `main`.
+- **Blocked: signed release publication.** The repository has none of the required signing secrets (`WINDOWS_SIGNING_CERTIFICATE`, `WINDOWS_SIGNING_PASSWORD`, `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) configured; `gh secret list` shows only `GH_PAT`. Exact reason: only maintainers can add the Windows publisher certificate and Apple Developer ID/notarization credentials to repository Actions secrets. Until then, tagged releases stop before platform builds/publication, while CI and local unsigned builds remain usable.
