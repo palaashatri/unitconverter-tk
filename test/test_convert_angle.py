@@ -16,6 +16,10 @@ REFERENCE_RADIANS = {
 }
 
 
+def test_reference_table_covers_every_supported_angle_unit():
+    assert set(convert_angle.factors) == set(REFERENCE_RADIANS)
+
+
 @pytest.mark.parametrize("unit,expected", REFERENCE_RADIANS.items())
 def test_each_angle_unit_matches_radians(unit, expected):
     assert convert_angle.convert(1, unit, "rad") == pytest.approx(expected)
