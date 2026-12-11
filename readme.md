@@ -30,11 +30,15 @@ Use the global type-to-convert field for expressions such as:
 ```text
 10 km in mi     → 6.213712 Miles
 72 F to C       → 22.222222 Celsius
+5ft to m        → 1.524 Meters
+1,000 m to km   → 1 Kilometers
 ```
 
 Most unit names are case-insensitive. Data-rate symbols preserve case to distinguish bits from bytes: `kb/s` is kilobits per second, while `kB/s` is kilobytes per second; `kib/s` and `KiB/s` make the same distinction for binary rates. In digital storage, standalone `b` and `B` are ambiguous, so enter `bit` or `byte`.
 
-The app remembers decimal precision, scientific notation, and up to ten recent conversions. Settings use versioned JSON with atomic writes and stay on the device. If the settings file is invalid or unavailable, conversions remain usable and the app reports the issue.
+Each converter tab also lists the amount in every unit of the category; double-click a row to copy it. Click a recent conversion to restore it, or right-click to copy it.
+
+The app remembers decimal precision, scientific notation, the last unit pair used on each tab, and up to ten recent conversions. Settings use versioned JSON with atomic writes and stay on the device. If the settings file is invalid or unavailable, conversions remain usable and the app reports the issue.
 
 | Platform | Settings file |
 | --- | --- |
@@ -91,7 +95,7 @@ Pushing a stable `vMAJOR.MINOR.PATCH` tag starts a release. Each platform builds
 - `unitconverter-<version>-linux-x86_64.AppImage`
 - `SHA256SUMS` and per-file `.sha256` checksums
 
-Each push to `main` also creates the next patch tag and calls the same release workflow. Release publication stops before any platform build if signing credentials are missing, and it never publishes partial platform output.
+The `Auto Tag and Release` workflow, which would tag every push to `main`, is currently disabled in repository settings, so releases start from a tag pushed by a maintainer. Release publication stops before any platform build if signing credentials are missing, and it never publishes partial platform output.
 
 Repository maintainers configure these in **Settings → Secrets and variables → Actions**. Certificate files should be base64-encoded before storing them as secrets:
 

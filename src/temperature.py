@@ -3,116 +3,114 @@ from tkinter import ttk
 
 from . import convert_temp
 from . import utils
+from .history import DebouncedHistory
+
+
+NAMES = {"c": "Celsius", "f": "Fahrenheit", "k": "Kelvin"}
+SYMBOLS = {"c": "°C", "f": "°F", "k": "K"}
+CONVERSIONS = {
+    "c": {"f": convert_temp.convert_celToFah, "k": convert_temp.convert_celToKel},
+    "f": {"c": convert_temp.convert_fahToCel, "k": convert_temp.convert_fahToKel},
+    "k": {"c": convert_temp.convert_kelToCel, "f": convert_temp.convert_kelTofah},
+}
 
 
 def TemperatureConverter(parent: tk.Widget, on_status=None, state=None) -> ttk.Frame:
-    frame = ttk.Frame(parent, padding=12)
+    frame = ttk.Frame(parent, padding=16)
     frame.columnconfigure(1, weight=1)
+    history = DebouncedHistory(frame, state)
 
-    cel_temp = tk.StringVar(master=frame, value="")
-    fah_temp = tk.StringVar(master=frame, value="")
-    kel_temp = tk.StringVar(master=frame, value="")
-    
-    converting = False
-    last_edited = tk.StringVar(master=frame, value="")
+    variables = {key: tk.StringVar(master=frame) for key in ("c", "f", "k")}
+    cel_temp, fah_temp, kel_temp = variables.values()
+    # True while this frame writes the fields itself.
+    updating = False
+    recording = True
+    source_key = None
 
     def set_status(message: str, style: str = "info") -> None:
         if on_status:
             on_status(message, style)
 
-    def auto_convert(*args):
-        nonlocal converting
-        if converting:
-            return
-        converting = True
+    def put(key, text):
+        nonlocal updating
+        updating = True
         try:
-            convert()
+            variables[key].set(text)
         finally:
-            converting = False
+            updating = False
 
-    def convert(event=None):
-        values = {
-            "c": utils.parse_number(cel_temp.get()),
-            "f": utils.parse_number(fah_temp.get()),
-            "k": utils.parse_number(kel_temp.get()),
-        }
-        populated = [k for k, v in values.items() if v not in (None, "invalid")]
+    def clear_others(key):
+        for other in variables:
+            if other != key:
+                put(other, "")
 
-        if any(v == "invalid" for v in values.values() if v not in (None,)):
-            set_status("Enter a valid number", "error")
+    def convert(report=True, commit=False):
+        key = source_key
+        if key is None:
             return
-
-        if len(populated) == 0:
-            cel_temp.set("")
-            fah_temp.set("")
-            kel_temp.set("")
-            set_status("Enter a temperature value", "info")
+        raw = variables[key].get().strip()
+        if not raw:
+            history.cancel()
+            clear_others(key)
+            if report:
+                set_status("Enter a temperature value", "info")
             return
-        
-        if len(populated) > 1:
-            # Keep only the last edited field
-            if last_edited.get() in ["c", "f", "k"]:
-                key = last_edited.get()
-                if key == "c":
-                    fah_temp.set("")
-                    kel_temp.set("")
-                    values = {"c": values["c"], "f": None, "k": None}
-                    populated = ["c"]
-                elif key == "f":
-                    cel_temp.set("")
-                    kel_temp.set("")
-                    values = {"c": None, "f": values["f"], "k": None}
-                    populated = ["f"]
-                else:
-                    cel_temp.set("")
-                    fah_temp.set("")
-                    values = {"c": None, "f": None, "k": values["k"]}
-                    populated = ["k"]
-
-        if len(populated) != 1:
-            return
-
-        key = populated[0]
-        amt = values[key]
-        precision = state.precision if state else 4
-        use_sci = state.use_scientific if state else False
-
+        amount = utils.parse_number(raw)
         try:
-            if key == "c":
-                f_val = convert_temp.convert_celToFah(amt)
-                k_val = convert_temp.convert_celToKel(amt)
-                fah_temp.set(utils.format_number(f_val, precision, use_sci))
-                kel_temp.set(utils.format_number(k_val, precision, use_sci))
-                set_status("✓ Converted from Celsius", "success")
-                if state and hasattr(state, 'add_history'):
-                    state.add_history(f"{amt}°C = {f_val:.2f}°F = {k_val:.2f}K")
-                    if hasattr(state, 'update_history_display'):
-                        state.update_history_display()
-            elif key == "f":
-                c_val = convert_temp.convert_fahToCel(amt)
-                k_val = convert_temp.convert_fahToKel(amt)
-                cel_temp.set(utils.format_number(c_val, precision, use_sci))
-                kel_temp.set(utils.format_number(k_val, precision, use_sci))
-                set_status("✓ Converted from Fahrenheit", "success")
-                if state and hasattr(state, 'add_history'):
-                    state.add_history(f"{amt}°F = {c_val:.2f}°C = {k_val:.2f}K")
-                    if hasattr(state, 'update_history_display'):
-                        state.update_history_display()
-            else:
-                if amt < 0:
-                    set_status("Kelvin cannot be negative", "error")
-                    return
-                c_val = convert_temp.convert_kelToCel(amt)
-                f_val = convert_temp.convert_kelTofah(amt)
-                cel_temp.set(utils.format_number(c_val, precision, use_sci))
-                fah_temp.set(utils.format_number(f_val, precision, use_sci))
-                set_status("✓ Converted from Kelvin", "success")
-                if state and hasattr(state, 'add_history'):
-                    state.add_history(f"{amt}K = {c_val:.2f}°C = {f_val:.2f}°F")
-                    if hasattr(state, 'update_history_display'):
-                        state.update_history_display()
-        except Exception as e:
-            set_status(f"Error: {str(e)}", "error")
+            if amount == "invalid":
+                raise ValueError("Enter a valid number")
+            if key == "k" and amount < 0:
+                raise ValueError("Kelvin cannot be negative")
+            values = {
+                other: function(amount)
+                for other, function in CONVERSIONS[key].items()
+            }
+        except (OverflowError, ValueError) as error:
+            history.cancel()
+            clear_others(key)
+            if report:
+                set_status(str(error), "error")
+            return
+
+        precision = state.precision if state else 4
+        scientific = state.use_scientific if state else False
+        shown = {
+            other: utils.format_number(value, precision, scientific)
+            for other, value in values.items()
+        }
+        for other, text in shown.items():
+            put(other, text)
+        if not report:
+            return
+        set_status(f"✓ Converted from {NAMES[key]}", "success")
+        if recording:
+            parts = [f"{raw}{SYMBOLS[key]}"]
+            parts += [f"{text}{SYMBOLS[other]}" for other, text in shown.items()]
+            history.schedule(
+                " = ".join(parts),
+                {"tab": "temperature", "field": key, "amount": raw},
+                now=commit,
+            )
+
+    def edited(key):
+        def callback(*_):
+            nonlocal source_key
+            if not updating:
+                source_key = key
+                convert()
+        return callback
+
+    def restore(source):
+        nonlocal recording
+        key = source.get("field")
+        if key not in variables:
+            return False
+        recording = False
+        try:
+            variables[key].set(source.get("amount", ""))
+        finally:
+            recording = True
+        return True
 
     def copy_all(event=None):
         results = []
@@ -127,16 +125,13 @@ def TemperatureConverter(parent: tk.Widget, on_status=None, state=None) -> ttk.F
             set_status("✓ Copied to clipboard", "success")
 
     def reset(event=None):
-        cel_temp.set("")
-        fah_temp.set("")
-        kel_temp.set("")
+        nonlocal source_key
+        history.cancel()
+        source_key = None
+        for key in variables:
+            put(key, "")
         cel_entry.focus()
         set_status("Cleared values", "info")
-
-    def track_edit(field):
-        def tracker(*args):
-            last_edited.set(field)
-        return tracker
 
     ttk.Label(frame, text="Temperature Converter", style="Header.TLabel").grid(
         row=0, column=0, columnspan=2, sticky="w", pady=(0, 16)
@@ -169,22 +164,15 @@ def TemperatureConverter(parent: tk.Widget, on_status=None, state=None) -> ttk.F
     copy_btn = ttk.Button(action_toolbar, text="📋 Copy All", command=copy_all)
     copy_btn.pack(side="right")
 
-    # Track which field was last edited
-    cel_temp.trace_add("write", track_edit("c"))
-    fah_temp.trace_add("write", track_edit("f"))
-    kel_temp.trace_add("write", track_edit("k"))
-    
-    # Real-time conversion
-    cel_temp.trace_add("write", auto_convert)
-    fah_temp.trace_add("write", auto_convert)
-    kel_temp.trace_add("write", auto_convert)
-    
-    cel_entry.bind("<Return>", convert)
-    fah_entry.bind("<Return>", convert)
-    kel_entry.bind("<Return>", convert)
+    for key, variable in variables.items():
+        variable.trace_add("write", edited(key))
+    for entry in (cel_entry, fah_entry, kel_entry):
+        entry.bind("<Return>", lambda event: convert(commit=True))
 
     frame.copy_result = copy_all
     frame.reset_tab = reset
+    frame.refresh = lambda: convert(report=False)
+    frame.restore = restore
 
     cel_entry.focus()
     return frame

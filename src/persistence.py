@@ -41,6 +41,12 @@ def _defaults_with_warning(message: str) -> tuple[AppState, str]:
     return AppState(), message
 
 
+def _is_source(source) -> bool:
+    return isinstance(source, dict) and all(
+        isinstance(value, str) for value in source.values()
+    )
+
+
 def load_settings(path: Path) -> tuple[AppState, str | None]:
     settings_file = Path(path)
     try:
@@ -86,10 +92,36 @@ def load_settings(path: Path) -> tuple[AppState, str | None]:
         history = valid_history[:10]
         warning |= len(valid_history) > 10
 
+    # Both keys are optional so that older settings files keep loading, and
+    # older app versions ignore them.
+    sources = data.get("history_sources", [])
+    raw_history = data.get("history", [])
+    history_sources = {}
+    if isinstance(sources, list) and isinstance(raw_history, list):
+        for entry, source in zip(raw_history, sources):
+            if isinstance(entry, str) and entry.strip() in history and _is_source(source):
+                history_sources[entry.strip()] = source
+    else:
+        warning = True
+
+    pairs = data.get("unit_pairs", {})
+    unit_pairs = {}
+    if isinstance(pairs, dict):
+        for category, pair in pairs.items():
+            if (isinstance(pair, list) and len(pair) == 2
+                    and all(isinstance(code, str) for code in pair)):
+                unit_pairs[category] = pair
+            else:
+                warning = True
+    else:
+        warning = True
+
     state = AppState(
         precision=precision,
         use_scientific=use_scientific,
         history=history,
+        history_sources=history_sources,
+        unit_pairs=unit_pairs,
     )
     return state, "Some saved settings were invalid and have been reset." if warning else None
 
@@ -103,6 +135,11 @@ def save_settings(state: AppState, path: Path) -> None:
         "use_scientific": bool(state.use_scientific),
         "history": [str(entry) for entry in state.history[:10]],
     }
+    sources = [state.history_sources.get(entry) for entry in state.history[:10]]
+    if any(sources):
+        payload["history_sources"] = sources
+    if state.unit_pairs:
+        payload["unit_pairs"] = dict(state.unit_pairs)
     temporary_path = None
     try:
         with tempfile.NamedTemporaryFile(

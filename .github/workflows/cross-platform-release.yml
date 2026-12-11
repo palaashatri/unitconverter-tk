@@ -138,8 +138,11 @@ jobs:
           cache-dependency-path: requirements-build.txt
       - name: Install pinned packaging tools
         run: python -m pip install -r requirements-build.txt
+      - name: Record release version
+        shell: bash
+        run: python scripts/write_version.py "$VERSION"
       - name: Build executable
-        run: python -m PyInstaller --clean --onefile --icon assets/brand/icon.ico --add-data "assets/brand;assets/brand" --name unitconverter app.py
+        run: python -m PyInstaller --clean --onefile --icon assets/brand/icon.ico --add-data "assets/brand/icon-32.png;assets/brand" --add-data "assets/brand/icon-64.png;assets/brand" --add-data "assets/brand/icon-128.png;assets/brand" --add-data "assets/brand/icon.ico;assets/brand" --name unitconverter app.py
       - name: Smoke-test frozen executable
         run: ./dist/unitconverter.exe --smoke-test
       - name: Sign and timestamp executable
@@ -188,6 +191,8 @@ jobs:
           cache-dependency-path: requirements-build.txt
       - name: Install pinned packaging tools
         run: python -m pip install -r requirements-build.txt
+      - name: Record release version
+        run: python scripts/write_version.py "$VERSION"
       - name: Build application bundle
         run: python setup-macos.py py2app
       - name: Smoke-test frozen application
@@ -253,8 +258,10 @@ jobs:
         run: python3.12 -m venv .venv-build
       - name: Install pinned packaging tools
         run: .venv-build/bin/python -m pip install -r requirements-build.txt
+      - name: Record release version
+        run: .venv-build/bin/python scripts/write_version.py "$VERSION"
       - name: Build executable
-        run: .venv-build/bin/python -m PyInstaller --clean --onefile --icon assets/brand/icon-256.png --add-data "assets/brand:assets/brand" --name unitconverter app.py
+        run: .venv-build/bin/python -m PyInstaller --clean --onefile --icon assets/brand/icon-256.png --add-data "assets/brand/icon-32.png:assets/brand" --add-data "assets/brand/icon-64.png:assets/brand" --add-data "assets/brand/icon-128.png:assets/brand" --name unitconverter app.py
       - name: Smoke-test frozen executable
         run: xvfb-run -a ./dist/unitconverter --smoke-test
       - name: Prepare AppDir
