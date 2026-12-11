@@ -704,7 +704,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     def restore_history(index):
         if not 0 <= index < len(state.history):
             return "break"
-        source = state.history_sources.get(state.history[index], {})
+        source = state.source_for(index) or {}
         restored = False
         if "quick" in source:
             quick_expression.set(source["quick"])
@@ -742,7 +742,13 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     history_text.configure(cursor="hand2", takefocus=True)
     history_text.tag_configure(
         "selected", background=brand.BRAND_ACCENT, foreground=brand.DARK_BG)
-    history_text.bind("<ButtonRelease-1>", lambda e: restore_history(entry_at(e)))
+    def click_entry(event):
+        index = entry_at(event)
+        if index >= 0:
+            highlight(index)
+            restore_history(index)
+
+    history_text.bind("<ButtonRelease-1>", click_entry)
     for button in ("<Button-2>", "<Button-3>"):
         history_text.bind(button, lambda e: copy_history(entry_at(e)))
     history_text.bind("<Up>", lambda e: highlight(selected_entry - 1))

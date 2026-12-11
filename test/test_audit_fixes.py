@@ -404,3 +404,74 @@ def test_docs_say_automatic_tagging_is_disabled():
         assert "auto tag and release" in text and "disabled" in text
         assert "each push to `main` also creates" not in text
         assert "pushing to `main` creates a patch tag" not in text
+
+
+def test_clicking_a_history_entry_selects_it_for_copy(make_app):
+    app = make_app()
+    app.app_state.add_history("older = 1")
+    app.app_state.add_history("newer = 2")
+    app.app_state.update_history_display()
+    history = _named(app, "history_text")
+    history.focus_force()
+    app.update()
+    x, y = history.bbox(history.tag_ranges("entry1")[0])[:2]
+    history.event_generate("<Button-1>", x=x + 2, y=y + 2)
+    history.event_generate("<ButtonRelease-1>", x=x + 2, y=y + 2)
+    app.update()
+    history.event_generate("<<Copy>>")
+    assert app.clipboard_get() == "older = 1"
+
+
+def test_identical_entries_keep_their_own_restore_source(make_app, tmp_path):
+    app = make_app()
+    for label in ("Volume", "Cooking"):
+        frame = _frame(app, label)
+        source, target = _combos(frame)
+        source.set("Liters")
+        target.set("Milliliters")
+        _entries(frame)[0].insert(0, "1")
+        _wait(app)
+    assert app.app_state.history[0] == app.app_state.history[1]
+    app.restore_history(1)
+    assert _notebook(app).index("current") == 5
+    save_settings(app.app_state, tmp_path / "copy.json")
+    loaded, _ = load_settings(tmp_path / "copy.json")
+    assert [loaded.source_for(i)["tab"] for i in (0, 1)] == ["cooking", "volume"]
+
+
+def test_target_overflow_keeps_the_other_table_rows(make_app):
+    app = make_app()
+    frame = _frame(app, "Angle")
+    source, target = _combos(frame)
+    source.set("Turns")
+    target.set("Radians")
+    _entries(frame)[0].insert(0, "1e308")
+    app.update()
+    table = _named(frame, "all_units")
+    rows = {table.item(i, "values")[0]: str(table.item(i, "values")[1])
+            for i in table.get_children()}
+    assert _entries(frame)[1].get() == ""
+    assert rows["Radians"] == "—"
+    assert rows["Turns"] not in ("", "—")
+
+
+def test_restoring_a_temperature_drops_the_pending_entry(make_app):
+    app = make_app()
+    frame = _frame(app, "Temperature")
+    celsius = _entries(frame)[0]
+    celsius.insert(0, "100")
+    frame.restore({"field": "c", "amount": "0"})
+    _wait(app)
+    assert celsius.get() == "0"
+    assert app.app_state.history == []
+
+
+@pytest.mark.parametrize("former", [
+    "Square millimeter", "U.S. customary teaspoon", "U.S. customary tablespoon",
+    "U.S. customary cup", "U.S. customary fluid ounce", "U.S. customary liquid pint",
+    "U.S. customary liquid quart", "U.S. customary liquid gallon",
+    "Average Gregorian month", "Average Gregorian year", "Calorie (thermochemical)",
+    "Kilocalorie (thermochemical)", "Watt-hour", "Kilowatt-hour", "Foot-pound force",
+])
+def test_former_display_names_are_still_accepted(former):
+    assert resolve_unit(former)

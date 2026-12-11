@@ -35,7 +35,7 @@ def build_converter(key, parent, on_status=None, state=None):
             on_status(message, style)
 
     def render(amount):
-        """Format amount in the target unit and fill the all-units table."""
+        """Fill the all-units table, then return the amount in the target unit."""
         precision = state.precision if state else 6
         scientific = state.use_scientific if state else False
         source = labels[source_unit.get()]
@@ -78,8 +78,9 @@ def build_converter(key, parent, on_status=None, state=None):
         try:
             formatted = render(amount)
         except (OverflowError, ValueError) as error:
+            # The table is already filled; only the selected result is invalid.
             history.cancel()
-            clear_results()
+            output_value.set("")
             if report:
                 set_status(str(error), "error")
             return

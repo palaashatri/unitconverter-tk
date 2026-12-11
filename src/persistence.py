@@ -7,7 +7,7 @@ import tempfile
 from pathlib import PurePosixPath, Path
 from typing import Mapping
 
-from .app_state import AppState
+from .app_state import AppState, trim_sources
 
 
 SETTINGS_VERSION = 1
@@ -96,13 +96,17 @@ def load_settings(path: Path) -> tuple[AppState, str | None]:
     # older app versions ignore them.
     sources = data.get("history_sources", [])
     raw_history = data.get("history", [])
-    history_sources = {}
+    history_sources = []
     if isinstance(sources, list) and isinstance(raw_history, list):
-        for entry, source in zip(raw_history, sources):
-            if isinstance(entry, str) and entry.strip() in history and _is_source(source):
-                history_sources[entry.strip()] = source
+        for position, entry in enumerate(raw_history):
+            # Skip the same entries that were dropped from the history above.
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            source = sources[position] if position < len(sources) else None
+            history_sources.append(source if _is_source(source) else None)
     else:
         warning = True
+    history_sources = trim_sources(history_sources[:10])
 
     pairs = data.get("unit_pairs", {})
     unit_pairs = {}
@@ -135,7 +139,7 @@ def save_settings(state: AppState, path: Path) -> None:
         "use_scientific": bool(state.use_scientific),
         "history": [str(entry) for entry in state.history[:10]],
     }
-    sources = [state.history_sources.get(entry) for entry in state.history[:10]]
+    sources = [state.source_for(index) for index in range(len(state.history[:10]))]
     if any(sources):
         payload["history_sources"] = sources
     if state.unit_pairs:

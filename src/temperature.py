@@ -105,6 +105,7 @@ def TemperatureConverter(parent: tk.Widget, on_status=None, state=None) -> ttk.F
         key = source.get("field")
         if key not in variables:
             return False
+        history.cancel()
         recording = False
         try:
             variables[key].set(source.get("amount", ""))

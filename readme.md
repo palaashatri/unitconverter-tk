@@ -36,7 +36,7 @@ Use the global type-to-convert field for expressions such as:
 
 Most unit names are case-insensitive. Data-rate symbols preserve case to distinguish bits from bytes: `kb/s` is kilobits per second, while `kB/s` is kilobytes per second; `kib/s` and `KiB/s` make the same distinction for binary rates. In digital storage, standalone `b` and `B` are ambiguous, so enter `bit` or `byte`.
 
-Each converter tab also lists the amount in every unit of the category; double-click a row to copy it. Click a recent conversion to restore it, or right-click to copy it.
+Each factor-based converter tab (every category except Temperature) also lists the amount in every unit of the category; double-click a row to copy it. Click a recent conversion to restore it, or right-click to copy it.
 
 The app remembers decimal precision, scientific notation, the last unit pair used on each tab, and up to ten recent conversions. Settings use versioned JSON with atomic writes and stay on the device. If the settings file is invalid or unavailable, conversions remain usable and the app reports the issue.
 
