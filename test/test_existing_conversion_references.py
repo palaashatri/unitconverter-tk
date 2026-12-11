@@ -3,7 +3,6 @@ from itertools import product
 import pytest
 
 from src import (
-    area,
     convert_area,
     convert_digital,
     convert_energy,
@@ -14,12 +13,8 @@ from src import (
     convert_volume,
     convert_weight,
     convert_temp,
-    energy,
-    speed,
-    time_converter,
-    volume,
-    weight,
 )
+from src.categories import BY_KEY
 
 
 LINEAR_CONVERTERS = [
@@ -34,7 +29,9 @@ LINEAR_CONVERTERS = [
     }),
     (convert_digital, "byte", {
         "PB": 1e15, "TB": 1e12, "GB": 1e9, "MB": 1e6,
-        "kB": 1e3, "bit": 1 / 8, "byte": 1,
+        "kB": 1e3, "bit": 1 / 8, "byte": 1, "KiB": 1024,
+        "MiB": 1_048_576, "GiB": 1_073_741_824, "TiB": 1_099_511_627_776,
+        "PiB": 1_125_899_906_842_624,
     }),
     (convert_energy, "j", {
         "j": 1, "kj": 1e3, "cal": 4.184, "kcal": 4184,
@@ -71,6 +68,7 @@ LINEAR_CONVERTERS = [
     (convert_weight, "g", {
         "kg": 1000, "hg": 100, "dag": 10, "g": 1,
         "dg": 0.1, "deg": 0.1, "cg": 0.01, "mg": 0.001,
+        "lb": 453.59237, "oz": 28.349523125, "st": 6350.29318, "t": 1e6,
     }),
 ]
 
@@ -179,13 +177,16 @@ def test_correct_temperature_name_keeps_legacy_alias():
 
 
 def test_existing_ui_labels_disclose_unit_conventions():
-    assert area.UNIT_LABELS["Square millimeter"] == "sqmm"
-    assert weight.UNIT_LABELS["Decagram"] == "dag"
-    assert weight.UNIT_LABELS["Decigram"] == "dg"
-    assert volume.UNIT_LABELS["US cup"] == "cup"
-    assert energy.UNIT_LABELS["Calorie (thermochemical)"] == "cal"
-    assert energy.UNIT_LABELS["BTU (IT)"] == "btu"
-    assert energy.UNIT_LABELS["Foot-pound force"] == "ftlb"
-    assert speed.UNIT_LABELS["Mach (dry air at 20 °C)"] == "mach"
-    assert time_converter.UNIT_LABELS["Average Gregorian month"] == "month"
-    assert time_converter.UNIT_LABELS["Average Gregorian year"] == "year"
+    def labels(key):
+        return BY_KEY[key].unit_labels()
+
+    assert labels("area")["Square millimeters"] == "sqmm"
+    assert labels("weight")["Decagrams"] == "dag"
+    assert labels("weight")["Decigrams"] == "dg"
+    assert labels("volume")["US cups"] == "cup"
+    assert labels("energy")["Calories (thermochemical)"] == "cal"
+    assert labels("energy")["BTU (IT)"] == "btu"
+    assert labels("energy")["Foot-pounds force"] == "ftlb"
+    assert labels("speed")["Mach (dry air at 20 °C)"] == "mach"
+    assert labels("time")["Average Gregorian months"] == "month"
+    assert labels("time")["Average Gregorian years"] == "year"

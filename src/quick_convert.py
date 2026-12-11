@@ -36,8 +36,10 @@ class ConversionResult:
     target_label: str
 
 
-_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
-_AMOUNT_AND_UNITS = re.compile(rf"^\s*({_NUMBER})\s+(.+?)\s*$")
+# Thousands separators may be Western (1,000,000) or Indian (10,00,000).
+_GROUPED = r"\d{1,3}(?:(?:,\d{3})+|(?:,\d{2})+,\d{3})"
+_NUMBER = rf"[+-]?(?:(?:{_GROUPED}|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_AMOUNT_AND_UNITS = re.compile(rf"^\s*({_NUMBER})(?![\d.,])\s*(\S.*?)\s*$")
 _UNIT_SEPARATOR = re.compile(r"(?=(\s+(?:to|in)\s+))", re.IGNORECASE)
 
 _LINEAR_CONVERTERS = {
@@ -61,7 +63,7 @@ def parse_expression(text: str) -> ParsedExpression:
     if match is None:
         raise ValueError("Use '<amount> <unit> to <unit>', for example '10 km in mi'.")
 
-    amount = require_finite(float(match.group(1)))
+    amount = require_finite(float(match.group(1).replace(",", "")))
     units = match.group(2)
     candidates = []
     category_errors = []

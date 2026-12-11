@@ -1,39 +1,24 @@
 """Main application window and launcher for the Unit Converter desktop app."""
 
 import argparse
-import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 import webbrowser
 
-from src import (
-    angle,
-    area,
-    cooking,
-    data_rate,
-    digital,
-    fuel_economy,
-    length,
-    temperature,
-    weight,
-    volume,
-    speed,
-    time_converter,
-    pressure,
-    energy,
-    quick_convert,
-)
-from src import brand
-from src import utils
+from src import brand, dpi, quick_convert, temperature, utils
 from src.app_state import AppState
+from src.categories import CATEGORIES
+from src.converter_ui import build_converter
 from src.persistence import (
     load_settings,
     save_settings,
     settings_path as default_settings_path,
 )
+from src.version import get_version
 
 
 def init_style(root: tk.Tk, state: AppState) -> ttk.Style:
@@ -51,6 +36,12 @@ def init_style(root: tk.Tk, state: AppState) -> ttk.Style:
         theme_candidates = ["vista", "xpnative", "clam"]
     else:
         theme_candidates = ["clam", "default"]
+
+    # The Windows native themes ignore custom colours, so dark mode needs clam.
+    # macOS aqua follows the system appearance by itself.
+    use_dark_theme = state.dark_mode and platform != "darwin"
+    if use_dark_theme:
+        theme_candidates = ["clam"]
 
     for theme in theme_candidates:
         if theme in style.theme_names():
@@ -92,6 +83,10 @@ def init_style(root: tk.Tk, state: AppState) -> ttk.Style:
     muted_color = brand.DARK_TEXT_MUTED if is_dark else brand.LIGHT_TEXT_MUTED
 
     root.configure(bg=bg_color)
+    if use_dark_theme:
+        brand.apply_dark_theme(root, style)
+    line_height = tkfont.Font(root=root, font=base_font).metrics("linespace")
+    style.configure("Treeview", rowheight=line_height + 4, font=base_font)
 
     style.configure("TFrame", padding=12)
     style.configure("TLabel", font=base_font)
@@ -167,11 +162,6 @@ def setup_menu_bar(root: tk.Tk, notebook: ttk.Notebook, show_about_dialog,
             except Exception:
                 pass
 
-    edit_menu.add_command(label="Undo", accelerator="Cmd+Z" if is_mac else "Ctrl+Z",
-                          command=lambda: trigger_virtual_event("<<Undo>>"))
-    edit_menu.add_command(label="Redo", accelerator="Shift+Cmd+Z" if is_mac else "Ctrl+Y",
-                          command=lambda: trigger_virtual_event("<<Redo>>"))
-    edit_menu.add_separator()
     edit_menu.add_command(label="Cut", accelerator="Cmd+X" if is_mac else "Ctrl+X",
                           command=lambda: trigger_virtual_event("<<Cut>>"))
     edit_menu.add_command(label="Copy", accelerator="Cmd+C" if is_mac else "Ctrl+C",
@@ -261,8 +251,12 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     root.app_state = state
     root.settings_path = path
     root.title("Unit Converter")
-    root.minsize(1020, 660)
-    root.geometry("1120x720")
+    scale = dpi.ui_scale(root)
+    screen_width, screen_height = root.winfo_screenwidth(), root.winfo_screenheight()
+    root.minsize(min(int(1020 * scale), screen_width),
+                 min(int(660 * scale), screen_height - 80))
+    root.geometry(f"{min(int(1120 * scale), screen_width)}x"
+                  f"{max(min(int(780 * scale), screen_height - 80), 660)}")
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)
 
@@ -308,6 +302,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
         about_window.title("About Unit Converter")
         about_window.resizable(True, True)
         about_window.transient(root)
+        about_window.configure(bg=root.cget("bg"))
         about_window.grab_set()
 
         content = ttk.Frame(about_window, padding=24)
@@ -320,8 +315,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
             img_lbl.pack(pady=(0, 10))
 
         ttk.Label(content, text="Unit Converter", style="Header.TLabel").pack(pady=(0, 2))
-        version = os.environ.get("UNITCONVERTER_VERSION", "2.0.0")
-        ttk.Label(content, text=f"Version {version}", style="Subheader.TLabel").pack(pady=(0, 10))
+        ttk.Label(content, text=f"Version {get_version()}", style="Subheader.TLabel").pack(pady=(0, 10))
 
         ttk.Label(
             content,
@@ -410,27 +404,37 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     )
     quick_entry.grid(row=0, column=0, sticky="ew")
 
-    def convert_quick(event=None):
-        expression = quick_expression.get().strip()
+    # The expression behind the result currently shown, if it succeeded.
+    shown_expression = None
+
+    def show_quick(expression):
+        """Display a conversion and return its history entry, or None on error."""
+        nonlocal shown_expression
         try:
             result = quick_convert.convert_expression(expression)
-            precision = state.precision
             formatted = utils.format_number(
-                result.value, precision, state.use_scientific
+                result.value, state.precision, state.use_scientific
             )
         except (OverflowError, ValueError) as error:
+            shown_expression = None
             quick_result.set(str(error))
+            quick_result_label.configure(style="Error.TLabel")
             update_status(str(error), "error")
-            return "break"
-
+            return None
+        shown_expression = expression
         quick_result.set(f"{formatted} {result.target_label}")
+        quick_result_label.configure(style="Result.TLabel")
+        return f"{expression} = {formatted} {result.target_label}"
+
+    def convert_quick(event=None):
+        expression = quick_expression.get().strip()
+        entry = show_quick(expression)
+        if entry is None:
+            return "break"
         update_status("✓ Quick conversion complete", "success")
-        state.add_history(
-            f"{expression} = {formatted} {result.target_label}"
-        )
+        state.add_history(entry, {"quick": expression})
         persist_settings()
-        if hasattr(state, "update_history_display"):
-            state.update_history_display()
+        update_history()
         return "break"
 
     ttk.Button(
@@ -445,7 +449,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     sub_bar = ttk.Frame(quick_card)
     sub_bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
 
-    quick_result = tk.StringVar(master=root, value="Example: 10 km in mi")
+    quick_result = tk.StringVar(master=root, value="Press Enter to convert")
     quick_result_label = ttk.Label(
         sub_bar, textvariable=quick_result, name="quick_convert_result", style="Result.TLabel"
     )
@@ -461,7 +465,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     category_frame = ttk.LabelFrame(main_container, text="Categories", padding=6)
     category_frame.grid(row=2, column=0, sticky="nsew", padx=(0, 14))
     category_frame.grid_propagate(False)
-    category_frame.configure(width=190)
+    category_frame.configure(width=int(190 * scale))
 
     category_items = [
         "🌡️ Temperature",
@@ -474,7 +478,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
         "⏱️ Time",
         "🗜️ Pressure",
         "⚡ Energy",
-        "📐 Angle",
+        "🔄 Angle",
         "📶 Data rate",
         "⛽ Fuel economy",
         "🍳 Cooking",
@@ -508,19 +512,10 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     # Create all converter tabs with state reference
     converters = [
         (temperature.TemperatureConverter(notebook, update_status, state), "Temperature"),
-        (length.LengthConverter(notebook, update_status, state), "Length"),
-        (area.AreaConverter(notebook, update_status, state), "Area"),
-        (digital.DigitalConverter(notebook, update_status, state), "Digital"),
-        (weight.WeightConverter(notebook, update_status, state), "Weight"),
-        (volume.VolumeConverter(notebook, update_status, state), "Volume"),
-        (speed.SpeedConverter(notebook, update_status, state), "Speed"),
-        (time_converter.TimeConverter(notebook, update_status, state), "Time"),
-        (pressure.PressureConverter(notebook, update_status, state), "Pressure"),
-        (energy.EnergyConverter(notebook, update_status, state), "Energy"),
-        (angle.AngleConverter(notebook, update_status, state), "Angle"),
-        (data_rate.DataRateConverter(notebook, update_status, state), "Data rate"),
-        (fuel_economy.FuelEconomyConverter(notebook, update_status, state), "Fuel economy"),
-        (cooking.CookingConverter(notebook, update_status, state), "Cooking"),
+    ]
+    converters += [
+        (build_converter(category.key, notebook, update_status, state), category.tab)
+        for category in CATEGORIES
     ]
 
     for frame, text in converters:
@@ -553,7 +548,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     category_list.selection_set(0)
 
     # 5. Inspector Sidebar: Preferences & History (Row 2, Column 2)
-    sidebar = ttk.Frame(main_container, width=270)
+    sidebar = ttk.Frame(main_container, width=int(270 * scale))
     sidebar.grid(row=2, column=2, sticky="nsew", padx=(14, 0))
     sidebar.grid_propagate(False)
 
@@ -582,6 +577,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
         if state.precision != value:
             state.precision = value
             persist_settings()
+            refresh_results()
         return "break" if event is not None else None
 
     precision_spin = ttk.Spinbox(
@@ -601,6 +597,14 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     def update_scientific():
         state.use_scientific = sci_var.get()
         persist_settings()
+        refresh_results()
+
+    def refresh_results():
+        """Reformat what is on screen without adding history."""
+        for frame, _ in converters:
+            frame.refresh()
+        if shown_expression is not None:
+            show_quick(shown_expression)
 
     ttk.Checkbutton(
         settings_frame,
@@ -623,6 +627,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
             except Exception:
                 pass
         state.history.clear()
+        state.history_sources.clear()
         persist_settings()
         update_history()
         update_status("Cleared conversion history", "info")
@@ -637,7 +642,7 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     history_mono = ("SF Mono", 9) if sys.platform == "darwin" else ("Courier", 9)
     history_text = tk.Text(
         history_frame,
-        height=12,
+        height=8,
         width=28,
         wrap="word",
         state="disabled",
@@ -654,6 +659,12 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
         pady=8,
         name="history_text",
     )
+    # Packed first so a short window shrinks the list, not this hint.
+    ttk.Label(
+        history_frame,
+        text="Click to restore · right-click to copy",
+        style="Subheader.TLabel",
+    ).pack(side="bottom", anchor="w", pady=(6, 0))
     history_text.pack(fill="both", expand=True)
 
     # 6. Full-width Status Footer (Row 3, spans columns 0, 1, 2)
@@ -671,13 +682,78 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
         status_bar.configure(style=status_style.get())
     status_style.trace_add("write", update_status_bar_style)
 
+    selected_entry = 0
+
+    def highlight(index):
+        nonlocal selected_entry
+        selected_entry = max(0, min(index, len(state.history) - 1))
+        history_text.tag_remove("selected", "1.0", "end")
+        if state.history and root.focus_get() is history_text:
+            ranges = history_text.tag_ranges(f"entry{selected_entry}")
+            if ranges:
+                history_text.tag_add("selected", *ranges)
+                history_text.see(ranges[0])
+        return "break"
+
+    def copy_history(index):
+        if 0 <= index < len(state.history):
+            utils.copy_to_clipboard(root, state.history[index])
+            update_status("✓ Copied history entry", "success")
+        return "break"
+
+    def restore_history(index):
+        if not 0 <= index < len(state.history):
+            return "break"
+        source = state.history_sources.get(state.history[index], {})
+        restored = False
+        if "quick" in source:
+            quick_expression.set(source["quick"])
+            restored = show_quick(source["quick"]) is not None
+        elif "tab" in source:
+            keys = ["temperature"] + [category.key for category in CATEGORIES]
+            if source["tab"] in keys:
+                position = keys.index(source["tab"])
+                restored = converters[position][0].restore(source)
+                if restored:
+                    notebook.select(position)
+        if restored:
+            update_status("Restored from history", "info")
+        else:
+            # Entries saved by earlier versions carry no restore information.
+            copy_history(index)
+            update_status("This entry cannot be restored; copied it instead", "info")
+        return "break"
+
+    def entry_at(event):
+        for tag in history_text.tag_names(f"@{event.x},{event.y}"):
+            if tag.startswith("entry"):
+                return int(tag[5:])
+        return -1
+
     def update_history():
         history_text.configure(state="normal")
         history_text.delete(1.0, "end")
-        for entry in state.history:
-            history_text.insert("end", entry + "\n\n")
+        for index, entry in enumerate(state.history):
+            history_text.insert("end", entry, (f"entry{index}",))
+            history_text.insert("end", "\n\n")
         history_text.configure(state="disabled")
+        highlight(selected_entry)
 
+    history_text.configure(cursor="hand2", takefocus=True)
+    history_text.tag_configure(
+        "selected", background=brand.BRAND_ACCENT, foreground=brand.DARK_BG)
+    history_text.bind("<ButtonRelease-1>", lambda e: restore_history(entry_at(e)))
+    for button in ("<Button-2>", "<Button-3>"):
+        history_text.bind(button, lambda e: copy_history(entry_at(e)))
+    history_text.bind("<Up>", lambda e: highlight(selected_entry - 1))
+    history_text.bind("<Down>", lambda e: highlight(selected_entry + 1))
+    history_text.bind("<Return>", lambda e: restore_history(selected_entry))
+    history_text.bind("<<Copy>>", lambda e: copy_history(selected_entry))
+    history_text.bind("<FocusIn>", lambda e: highlight(selected_entry))
+    history_text.bind("<FocusOut>", lambda e: highlight(selected_entry))
+
+    root.restore_history = restore_history
+    root.copy_history = copy_history
     state.update_history_display = update_history
     update_history()
 
@@ -761,8 +837,20 @@ def build_main_window(settings_path: Path | str | None = None) -> tk.Tk:
     root.bind(f"<{mod_key}-Shift-c>", lambda e: copy_current_result())
     root.bind(f"<{mod_key}-Shift-K>", lambda e: clear_history_action())
     root.bind(f"<{mod_key}-Shift-k>", lambda e: clear_history_action())
-    for i in range(10):
-        root.bind(f"<{mod_key}-{i}>", lambda e, idx=i-1: notebook.select(idx if idx >= 0 else 9))
+    # "Key-" matters: a bare digit from 1 to 5 means a mouse button to Tk.
+    for number in range(1, 10):
+        root.bind(f"<{mod_key}-Key-{number}>",
+                  lambda e, index=number - 1: notebook.select(index))
+
+    def step_category(offset):
+        notebook.select((notebook.index("current") + offset) % len(notebook.tabs()))
+        return "break"
+
+    root.bind("<Control-Tab>", lambda e: step_category(1))
+    root.bind("<Control-Shift-Tab>", lambda e: step_category(-1))
+    if root.tk.call("tk", "windowingsystem") == "x11":
+        # X11 reports Shift+Tab under a different keysym.
+        root.bind("<Control-ISO_Left_Tab>", lambda e: step_category(-1))
 
     return root
 
@@ -777,7 +865,8 @@ def run_smoke_test() -> int:
                 raise RuntimeError(
                     f"Expected 14 converter tabs, found {len(app.converter_tab_labels)}"
                 )
-            print(f"Smoke test passed: {len(app.converter_tab_labels)} converter tabs")
+            print(f"Smoke test passed: {len(app.converter_tab_labels)} converter tabs "
+                  f"(version {get_version()})")
         finally:
             app.destroy()
     return 0
@@ -792,8 +881,10 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
     if args.smoke_test:
+        dpi.enable_dpi_awareness()
         return run_smoke_test()
 
+    dpi.enable_dpi_awareness()
     app = build_main_window()
     app.mainloop()
     return 0

@@ -9,6 +9,10 @@ factors = {
     "deg": 0.1,  # Deprecated alias for the SI decigram symbol.
     "cg": 0.01,
     "mg": 0.001,
+    "lb": 453.59237,  # International avoirdupois pound.
+    "oz": 28.349523125,
+    "st": 6350.29318,
+    "t": 1_000_000,  # Metric tonne.
 }
 
 

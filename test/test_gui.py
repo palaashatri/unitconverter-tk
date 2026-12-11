@@ -8,8 +8,21 @@ import pytest
 
 import app as app_module
 from app import build_main_window
-from src import angle, cooking, data_rate, fuel_economy, temperature
+from src import temperature
 from src.app_state import AppState
+from src.converter_ui import build_converter
+
+
+def _factory(key):
+    return lambda parent, on_status=None, state=None: build_converter(
+        key, parent, on_status, state
+    )
+
+
+angle_converter = _factory("angle")
+data_rate_converter = _factory("data_rate")
+fuel_economy_converter = _factory("fuel_economy")
+cooking_converter = _factory("cooking")
 
 
 @pytest.fixture
@@ -89,10 +102,10 @@ def test_main_window_contains_all_fourteen_converter_categories(tk_root, tmp_pat
 @pytest.mark.parametrize(
     ("factory", "from_label", "to_label", "amount", "expected"),
     [
-        (angle.AngleConverter, "Radians", "Degrees", "1", 57.295779513),
-        (data_rate.DataRateConverter, "bit/s", "kbit/s", "1000", 1.0),
-        (fuel_economy.FuelEconomyConverter, "L/100 km", "km/L", "8", 12.5),
-        (cooking.CookingConverter, "Milliliter", "Liter", "1000", 1.0),
+        (angle_converter, "Radians", "Degrees", "1", 57.295779513),
+        (data_rate_converter, "bit/s", "kbit/s", "1000", 1.0),
+        (fuel_economy_converter, "L/100 km", "km/L", "8", 12.5),
+        (cooking_converter, "Milliliters", "Liters", "1000", 1.0),
     ],
 )
 def test_new_converter_tabs_convert_representative_values(
@@ -112,7 +125,7 @@ def test_angle_tab_rejects_unrepresentable_result_without_history(tk_root):
     root, errors = tk_root
     state = AppState()
     statuses = []
-    frame = angle.AngleConverter(
+    frame = angle_converter(
         root, lambda message, style="info": statuses.append((message, style)), state
     )
     frame.pack()
@@ -242,7 +255,7 @@ def test_precision_spinbox_allows_clear_and_replace_before_commit(tk_root, tmp_p
 def test_live_converter_records_only_the_final_value_after_idle(tk_root):
     root, errors = tk_root
     state = AppState()
-    frame = angle.AngleConverter(root, lambda *_: None, state)
+    frame = angle_converter(root, lambda *_: None, state)
     frame.pack()
 
     _drive_converter(root, frame, "Radians", "Degrees", "1")
@@ -363,10 +376,10 @@ def test_failed_settings_write_keeps_conversion_available_and_reports_status(
 @pytest.mark.parametrize("invalid", ["", "not a number", "nan", "inf", "-inf"])
 @pytest.mark.parametrize(
     "factory", [
-        angle.AngleConverter,
-        data_rate.DataRateConverter,
-        fuel_economy.FuelEconomyConverter,
-        cooking.CookingConverter,
+        angle_converter,
+        data_rate_converter,
+        fuel_economy_converter,
+        cooking_converter,
     ],
 )
 def test_new_tabs_report_invalid_input_without_callback_errors(tk_root, factory, invalid):
@@ -444,8 +457,8 @@ def test_clear_history_discards_pending_conversion_timer(tk_root, tmp_path):
         frame = nb.nametowidget(nb.select())
         combos = [w for w in _walk(frame) if isinstance(w, ttk.Combobox)]
         entries = [w for w in _walk(frame) if isinstance(w, ttk.Entry) and not isinstance(w, ttk.Combobox)]
-        combos[0].set("Cup (US)")
-        combos[1].set("Milliliter")
+        combos[0].set("US cups")
+        combos[1].set("Milliliters")
         entries[0].insert(0, "2")
         app.update()
 
