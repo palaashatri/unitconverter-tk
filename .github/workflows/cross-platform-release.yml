@@ -72,12 +72,15 @@ jobs:
     name: Check signing credentials
     needs: release-metadata
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.gate.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.release-metadata.outputs.source_sha }}
           persist-credentials: false
-      - name: Fail with missing secret names
+      - name: Detect signing credentials (unsigned builds are allowed)
+        id: gate
         env:
           WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
           WINDOWS_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
@@ -86,7 +89,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: bash scripts/check_release_secrets.sh
+        run: bash scripts/check_release_secrets.sh --allow-unsigned
 
   validate:
     name: Tests, lint, and workflow validation
@@ -148,18 +151,23 @@ jobs:
       - name: Sign and timestamp executable
         shell: pwsh
         env:
+          SIGNED: ${{ needs.validate-release-secrets.outputs.signed }}
           WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
           WINDOWS_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
         run: |
-          $certificatePath = Join-Path $env:RUNNER_TEMP "publisher.pfx"
-          [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE))
           $executable = "dist/unitconverter-$env:VERSION-windows.exe"
           Move-Item "dist/unitconverter.exe" $executable
-          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
-          & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $certificatePath /p $env:WINDOWS_SIGNING_PASSWORD $executable
-          if ($LASTEXITCODE -ne 0) { throw "Windows code signing failed." }
-          & $signtool verify /pa /all $executable
-          if ($LASTEXITCODE -ne 0) { throw "Windows signature verification failed." }
+          if ($env:SIGNED -eq 'true') {
+            $certificatePath = Join-Path $env:RUNNER_TEMP "publisher.pfx"
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE))
+            $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+            & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $certificatePath /p $env:WINDOWS_SIGNING_PASSWORD $executable
+            if ($LASTEXITCODE -ne 0) { throw "Windows code signing failed." }
+            & $signtool verify /pa /all $executable
+            if ($LASTEXITCODE -ne 0) { throw "Windows signature verification failed." }
+          } else {
+            Write-Warning "Signing credentials are not configured; publishing an UNSIGNED Windows executable."
+          }
           $hash = (Get-FileHash -Algorithm SHA256 -Path $executable).Hash.ToLowerInvariant()
           $checksum = "$hash  $(Split-Path -Leaf $executable)`n"
           [IO.File]::WriteAllText("$executable.sha256", $checksum, [Text.Encoding]::ASCII)
@@ -200,6 +208,7 @@ jobs:
       - name: Sign, notarize, and staple application
         shell: bash
         env:
+          SIGNED: ${{ needs.validate-release-secrets.outputs.signed }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -207,30 +216,36 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          certificate_path="$RUNNER_TEMP/developer-id.p12"
-          keychain_path="$RUNNER_TEMP/unitconverter-signing.keychain-db"
-          keychain_password="$(openssl rand -hex 24)"
-          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate_path"
-          security create-keychain -p "$keychain_password" "$keychain_path"
-          security unlock-keychain -p "$keychain_password" "$keychain_path"
-          security import "$certificate_path" -k "$keychain_path" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain_path"
-          identity="$(security find-identity -v -p codesigning "$keychain_path" | sed -nE 's/.*"([^"]*Developer ID Application[^"]*)".*/\1/p' | head -n 1)"
-          if [[ -z "$identity" ]]; then
-            echo "The configured Apple certificate has no Developer ID Application identity." >&2
-            exit 1
+          if [[ "$SIGNED" == "true" ]]; then
+            certificate_path="$RUNNER_TEMP/developer-id.p12"
+            keychain_path="$RUNNER_TEMP/unitconverter-signing.keychain-db"
+            keychain_password="$(openssl rand -hex 24)"
+            printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate_path"
+            security create-keychain -p "$keychain_password" "$keychain_path"
+            security unlock-keychain -p "$keychain_password" "$keychain_path"
+            security import "$certificate_path" -k "$keychain_path" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain_path"
+            identity="$(security find-identity -v -p codesigning "$keychain_path" | sed -nE 's/.*"([^"]*Developer ID Application[^"]*)".*/\1/p' | head -n 1)"
+            if [[ -z "$identity" ]]; then
+              echo "The configured Apple certificate has no Developer ID Application identity." >&2
+              exit 1
+            fi
+            codesign --force --deep --options runtime --timestamp --sign "$identity" dist/UnitConverter.app
+            codesign --verify --deep --strict --verbose=2 dist/UnitConverter.app
+            temporary_zip="$RUNNER_TEMP/UnitConverter-notarization.zip"
+            ditto -c -k --sequesterRsrc --keepParent dist/UnitConverter.app "$temporary_zip"
+            xcrun notarytool submit "$temporary_zip" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+            xcrun stapler staple dist/UnitConverter.app
+            codesign --verify --deep --strict --verbose=2 dist/UnitConverter.app
+            security delete-keychain "$keychain_path"
+          else
+            echo "::warning title=Unsigned macOS app::Signing credentials are not configured; applying an ad-hoc signature only."
+            codesign --force --deep --sign - dist/UnitConverter.app
+            codesign --verify --deep --strict --verbose=2 dist/UnitConverter.app
           fi
-          codesign --force --deep --options runtime --timestamp --sign "$identity" dist/UnitConverter.app
-          codesign --verify --deep --strict --verbose=2 dist/UnitConverter.app
-          temporary_zip="$RUNNER_TEMP/UnitConverter-notarization.zip"
-          ditto -c -k --sequesterRsrc --keepParent dist/UnitConverter.app "$temporary_zip"
-          xcrun notarytool submit "$temporary_zip" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
-          xcrun stapler staple dist/UnitConverter.app
-          codesign --verify --deep --strict --verbose=2 dist/UnitConverter.app
           artifact="unitconverter-$VERSION-macos.zip"
           ditto -c -k --sequesterRsrc --keepParent dist/UnitConverter.app "dist/$artifact"
           (cd dist && shasum -a 256 "$artifact" > "$artifact.sha256")
-          security delete-keychain "$keychain_path"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dist
@@ -315,7 +330,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish complete signed release
+    name: Publish complete release
     needs: [release-metadata, validate-release-secrets, validate, build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
     permissions:
@@ -339,5 +354,6 @@ jobs:
           target_commitish: ${{ needs.release-metadata.outputs.source_sha }}
           name: Unit Converter ${{ needs.release-metadata.outputs.tag_name }}
           generate_release_notes: true
+          body: "${{ needs.validate-release-secrets.outputs.signed != 'true' && 'Unsigned build: the repository has no code-signing credentials. Windows may show a SmartScreen prompt (More info, then Run anyway). On macOS, right-click the app and choose Open the first time, or run `xattr -dr com.apple.quarantine UnitConverter.app`. Verify downloads against SHA256SUMS.' || '' }}"
           fail_on_unmatched_files: true
           files: artifacts/*

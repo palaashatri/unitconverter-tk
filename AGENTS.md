@@ -57,10 +57,10 @@ Linux GUI tests need a display; headless runs use `xvfb-run -a pytest -q`. Tkint
 
 ## Release workflow
 
-Releases start from a manually pushed stable `vMAJOR.MINOR.PATCH` tag. The `Auto Tag and Release` workflow, which would tag each push to `main`, is disabled in repository settings; leave it disabled unless the owner asks. Each build job runs `scripts/write_version.py` so the About dialog shows the released version. The release stops before platform builds if required signing secrets are missing and publishes only after Windows, macOS, and Linux packages pass smoke tests and checksum verification.
+Releases start from a manually pushed stable `vMAJOR.MINOR.PATCH` tag. The `Auto Tag and Release` workflow, which would tag each push to `main`, is disabled in repository settings; leave it disabled unless the owner asks. Each build job runs `scripts/write_version.py` so the About dialog shows the released version. If signing secrets are missing, the release builds ad-hoc-signed macOS and unsigned Windows packages and labels the release unsigned; it publishes only after Windows, macOS, and Linux packages pass smoke tests and checksum verification.
 
 Maintainers configure these repository Actions secrets: `WINDOWS_SIGNING_CERTIFICATE`, `WINDOWS_SIGNING_PASSWORD`, `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`. Certificate secrets contain base64-encoded PFX/P12 files. Release jobs expose them only to signing steps after package smoke tests; contents write permission belongs only to tag creation and publication, and checkout credentials are not persisted. Signing improves publisher verification and reputation but cannot guarantee a clean antivirus or reputation-service verdict.
 
 ## Git workflow
 
-Work on a branch, run `pytest` and the fatal Flake8 command, and open a PR unless the owner asks for a direct push. Do not publish a release from unsigned local artifacts.
+Work on a branch, run `pytest` and the fatal Flake8 command, and open a PR unless the owner asks for a direct push. Do not publish a release from locally built artifacts; releases come from the tag workflow, which labels unsigned output.

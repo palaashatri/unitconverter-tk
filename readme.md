@@ -95,9 +95,9 @@ Pushing a stable `vMAJOR.MINOR.PATCH` tag starts a release. Each platform builds
 - `unitconverter-<version>-linux-x86_64.AppImage`
 - `SHA256SUMS` and per-file `.sha256` checksums
 
-The `Auto Tag and Release` workflow, which would tag every push to `main`, is currently disabled in repository settings, so releases start from a tag pushed by a maintainer. Release publication stops before any platform build if signing credentials are missing, and it never publishes partial platform output.
+The `Auto Tag and Release` workflow, which would tag every push to `main`, is currently disabled in repository settings, so releases start from a tag pushed by a maintainer. When signing credentials are configured, the release is signed. When they are not, the release still builds, smoke-tests, and publishes every platform, but the packages are unsigned and the release notes say so. Publication never happens with partial platform output.
 
-Repository maintainers configure these in **Settings → Secrets and variables → Actions**. Certificate files should be base64-encoded before storing them as secrets:
+Signing is optional. Repository maintainers who want signed releases configure these in **Settings → Secrets and variables → Actions**. Certificate files should be base64-encoded before storing them as secrets:
 
 | Secret | Value |
 | --- | --- |
@@ -109,7 +109,7 @@ Repository maintainers configure these in **Settings → Secrets and variables �
 | `APPLE_APP_SPECIFIC_PASSWORD` | Apple app-specific password |
 | `APPLE_TEAM_ID` | Apple Developer team ID |
 
-Windows releases are signed and timestamped. The macOS app is signed, notarized, and stapled. Signing helps users verify the publisher and can improve software reputation; it cannot guarantee that every antivirus or reputation service will give a file the same verdict. Local builds remain unsigned and are not described as signed releases.
+When credentials are configured, the Windows executable is signed and timestamped and the macOS app is signed, notarized, and stapled. Signing helps users verify the publisher and can improve software reputation; it cannot guarantee that every antivirus or reputation service will give a file the same verdict. Unsigned releases (no credentials configured) are labelled as such. Windows may show a SmartScreen prompt (choose More info, then Run anyway). On macOS, right-click the app and choose Open the first time, or run `xattr -dr com.apple.quarantine UnitConverter.app`. Verify downloads against `SHA256SUMS`.
 
 ## References
 
