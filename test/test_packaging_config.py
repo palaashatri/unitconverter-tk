@@ -171,3 +171,15 @@ def test_appimage_builder_is_pinned_and_verified_before_execution():
     assert "Icon=unitconverter" in release
     assert "cat > AppDir/AppRun" in release
     assert (ROOT / "assets" / "unitconverter.svg").is_file()
+
+
+def test_macos_bundle_name_matches_the_path_the_release_workflow_uses():
+    setup_source = (ROOT / "setup-macos.py").read_text(encoding="utf-8")
+    release = (ROOT / ".github" / "workflows" / "cross-platform-release.yml").read_text(
+        encoding="utf-8"
+    )
+
+    # py2app names the .app after CFBundleName; the workflow smoke-tests dist/UnitConverter.app.
+    assert '"CFBundleName": "UnitConverter"' in setup_source
+    assert '"CFBundleDisplayName": "Unit Converter"' in setup_source
+    assert "dist/UnitConverter.app/Contents/MacOS/UnitConverter" in release
