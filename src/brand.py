@@ -285,3 +285,41 @@ def detect_system_dark_mode() -> bool:
     except Exception:
         pass
     return False
+
+
+def apply_dark_theme(root, style) -> None:
+    """Colour every widget class used by the app (expects the clam theme)."""
+    style.configure(
+        ".", background=DARK_BG, foreground=DARK_TEXT, fieldbackground=DARK_INPUT,
+        bordercolor=DARK_BORDER, lightcolor=DARK_BORDER, darkcolor=DARK_BORDER,
+        troughcolor=DARK_SURFACE, insertcolor=DARK_TEXT, arrowcolor=DARK_TEXT,
+        selectbackground=BRAND_ACCENT, selectforeground=DARK_BG,
+    )
+    for name in ("TFrame", "TLabel", "TLabelframe", "TLabelframe.Label"):
+        style.configure(name, background=DARK_BG, foreground=DARK_TEXT)
+    for name in ("TButton", "Treeview.Heading", "TScrollbar"):
+        style.configure(name, background=DARK_CARD, foreground=DARK_TEXT)
+        style.map(name, background=[("active", DARK_BORDER)])
+    for name in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(name, fieldbackground=DARK_INPUT, foreground=DARK_TEXT,
+                        background=DARK_CARD)
+        style.map(name, fieldbackground=[("readonly", DARK_INPUT)],
+                  foreground=[("readonly", DARK_TEXT)],
+                  bordercolor=[("focus", DARK_BORDER_FOCUS)])
+    style.configure("TCheckbutton", background=DARK_BG, foreground=DARK_TEXT,
+                    indicatorbackground=DARK_INPUT, indicatorforeground=DARK_TEXT)
+    style.map("TCheckbutton", background=[("active", DARK_SURFACE)])
+    style.configure("Treeview", background=DARK_CARD, fieldbackground=DARK_CARD,
+                    foreground=DARK_TEXT)
+    style.map("Treeview", background=[("selected", BRAND_ACCENT)],
+              foreground=[("selected", DARK_BG)])
+    # Classic Tk popups (combobox list and menus) are not ttk-styled.
+    for option, value in (
+        ("*TCombobox*Listbox.background", DARK_CARD),
+        ("*TCombobox*Listbox.foreground", DARK_TEXT),
+        ("*Menu.background", DARK_SURFACE),
+        ("*Menu.foreground", DARK_TEXT),
+        ("*Menu.activeBackground", BRAND_ACCENT),
+        ("*Menu.activeForeground", DARK_BG),
+    ):
+        root.option_add(option, value)

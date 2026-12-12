@@ -26,8 +26,9 @@ Linux GUI tests need a display; headless runs use `xvfb-run -a pytest -q`. Tkint
 |---|---|
 | `app.py` | Main window, fourteen tabs, quick conversion, settings, history, and smoke-test entry point |
 | `src/convert_*.py` | Pure conversion functions and unit factors; no Tk imports |
-| `src/<kind>.py` | Tk frames for existing and added categories |
-| `src/converter_ui.py` | Shared UI for simple factor-based converter tabs |
+| `src/categories.py` | Which units each factor-based tab shows, and its default pair |
+| `src/converter_ui.py`, `src/temperature.py` | Shared factor-based converter tab, and the temperature tab |
+| `src/history.py`, `src/dpi.py`, `src/version.py` | Debounced history, Windows scaling, and the build-time version |
 | `src/unit_registry.py`, `src/quick_convert.py` | Canonical aliases, expression parser, and conversion dispatch |
 | `src/app_state.py`, `src/persistence.py` | Runtime preferences, bounded history, and atomic local settings storage |
 | `docs/unit-definitions.md` | Unit bases, defining conventions, and references |
@@ -50,13 +51,13 @@ Linux GUI tests need a display; headless runs use `xvfb-run -a pytest -q`. Tkint
 - Keep full unit names case-insensitive, but preserve case in data-rate symbols so `kb/s` differs from `kB/s` and `kib/s` differs from `KiB/s`.
 - Reject unknown unit codes, non-finite values, undefined reciprocal fuel-economy conversions, and temperatures below absolute zero.
 - Invalid input must produce actionable UI feedback and must not raise into a Tk callback.
-- Settings stay in the operating system's per-user configuration directory. Persist precision, scientific notation, and up to ten recent conversions with atomic replacement. Storage errors must leave the app usable; do not overwrite unreadable settings until the user changes state.
+- Settings stay in the operating system's per-user configuration directory. Persist precision, scientific notation, each tab's unit pair, and up to ten recent conversions with atomic replacement. Storage errors must leave the app usable; do not overwrite unreadable settings until the user changes state.
 - Validate workflow edits with actionlint. Keep signing values out of source files and logs.
 - Preserve the release workflow's least-privilege token and signing-secret scopes when changing jobs.
 
 ## Release workflow
 
-Pushing to `main` creates a patch tag with the repository `GITHUB_TOKEN` and calls the release workflow. A manually pushed stable `vMAJOR.MINOR.PATCH` tag uses the same release path. The release stops before platform builds if required signing secrets are missing and publishes only after Windows, macOS, and Linux packages pass smoke tests and checksum verification.
+Releases start from a manually pushed stable `vMAJOR.MINOR.PATCH` tag. The `Auto Tag and Release` workflow, which would tag each push to `main`, is disabled in repository settings; leave it disabled unless the owner asks. Each build job runs `scripts/write_version.py` so the About dialog shows the released version. The release stops before platform builds if required signing secrets are missing and publishes only after Windows, macOS, and Linux packages pass smoke tests and checksum verification.
 
 Maintainers configure these repository Actions secrets: `WINDOWS_SIGNING_CERTIFICATE`, `WINDOWS_SIGNING_PASSWORD`, `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`. Certificate secrets contain base64-encoded PFX/P12 files. Release jobs expose them only to signing steps after package smoke tests; contents write permission belongs only to tag creation and publication, and checkout credentials are not persisted. Signing improves publisher verification and reputation but cannot guarantee a clean antivirus or reputation-service verdict.
 

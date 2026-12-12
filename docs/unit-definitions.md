@@ -63,6 +63,10 @@ Base unit: gram (g).
 | dg | decigram | 0.1 |
 | cg | centigram | 0.01 |
 | mg | milligram | 0.001 |
+| lb | international avoirdupois pound | 453.59237 |
+| oz | avoirdupois ounce (1/16 lb) | 28.349523125 |
+| st | stone (14 lb) | 6350.29318 |
+| t | metric tonne | 1,000,000 |
 
 `deg` remains a compatibility alias for decigram. The former incorrect decagram code `dg` now has the correct SI meaning; decagram is `dag`.
 
@@ -90,7 +94,7 @@ One U.S. customary cup is 8 fluid ounces, one tablespoon is 1/2 fluid ounce, and
 
 ## Digital storage and data rate
 
-Digital storage uses bytes as its base. The existing storage category uses decimal SI multiples: kB = 1000 bytes, MB = 1,000,000 bytes, GB = 1,000,000,000 bytes, TB = 1,000,000,000,000 bytes, and PB = 1,000,000,000,000,000 bytes. One byte is 8 bits.
+Digital storage uses bytes as its base. The existing storage category uses decimal SI multiples: kB = 1000 bytes, MB = 1,000,000 bytes, GB = 1,000,000,000 bytes, TB = 1,000,000,000,000 bytes, and PB = 1,000,000,000,000,000 bytes. One byte is 8 bits. Binary IEC multiples are also offered: KiB = 1024 bytes, MiB = 1024² bytes, GiB = 1024³ bytes, TiB = 1024⁴ bytes, and PiB = 1024⁵ bytes.
 
 Data rate uses bits per second as its base. SI prefix symbols `k`, `M`, `G`, and `T` denote decimal multiples (powers of 1000); `Ki`, `Mi`, `Gi`, and `Ti` denote binary IEC multiples (powers of 1024). Symbols preserve case: lowercase `b` denotes bits and uppercase `B` denotes bytes. For example, `kb/s` is kilobits per second, `kB/s` is kilobytes per second, `kib/s` is kibibits per second, and `KiB/s` is kibibytes per second.
 

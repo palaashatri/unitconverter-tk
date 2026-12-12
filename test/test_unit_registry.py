@@ -6,7 +6,7 @@ from src.unit_registry import UnitRef, UNIT_REGISTRY, resolve_unit
 def test_registry_resolves_common_aliases_without_case_sensitivity():
     assert resolve_unit("m") == UnitRef("length", "m", "Meters")
     assert resolve_unit("MILES") == UnitRef("length", "mi", "Miles")
-    assert resolve_unit("square mm") == UnitRef("area", "sqmm", "Square millimeter")
+    assert resolve_unit("square mm") == UnitRef("area", "sqmm", "Square millimeters")
     assert resolve_unit("cup").category == "volume"
     assert resolve_unit("MPG").code == "mpg_us"
     assert resolve_unit("imperial mpg").code == "mpg_imp"
