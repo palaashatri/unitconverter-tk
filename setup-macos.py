@@ -19,7 +19,7 @@ OPTIONS = {
     "packages": ["src"],
     "plist": {
         "CFBundleIdentifier": "com.palaashatri.unitconverter",
-        "CFBundleName": "Unit Converter",
+        "CFBundleName": "UnitConverter",
         "CFBundleDisplayName": "Unit Converter",
         "NSHighResolutionCapable": True,
     },
