@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_readme_describes_completed_categories_parser_and_saved_preferences():
-    readme = (ROOT / "readme.md").read_text(encoding="utf-8").lower()
+    readme = (ROOT / "docs" / "README-full.md").read_text(encoding="utf-8").lower()
 
     for category in (
         "temperature", "length", "area", "digital storage", "weight", "volume",
@@ -23,7 +23,7 @@ def test_readme_describes_completed_categories_parser_and_saved_preferences():
 
 
 def test_readme_documents_unsigned_builds_and_exact_signing_requirements():
-    readme = (ROOT / "readme.md").read_text(encoding="utf-8").lower()
+    readme = (ROOT / "docs" / "README-full.md").read_text(encoding="utf-8").lower()
 
     for secret in (
         "windows_signing_certificate",
@@ -74,7 +74,7 @@ def test_unit_definition_document_covers_convention_sensitive_units():
 
 
 def test_readme_explains_case_sensitive_data_rate_symbols():
-    readme = (ROOT / "readme.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "README-full.md").read_text(encoding="utf-8")
 
     assert "`kb/s`" in readme and "`kB/s`" in readme
     assert "`kib/s`" in readme and "`KiB/s`" in readme
