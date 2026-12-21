@@ -399,7 +399,7 @@ def test_packages_bundle_only_runtime_assets():
 
 
 def test_docs_say_automatic_tagging_is_disabled():
-    for name in ("readme.md", "AGENTS.md"):
+    for name in ("docs/README-full.md", "AGENTS.md"):
         text = (ROOT / name).read_text(encoding="utf-8").lower()
         assert "auto tag and release" in text and "disabled" in text
         assert "each push to `main` also creates" not in text

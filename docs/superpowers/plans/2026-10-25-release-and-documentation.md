@@ -52,7 +52,7 @@
 **Files:**
 - Modify: `.github/workflows/unit-test.yml`, `.github/workflows/flake8-lint.yml`, `.github/workflows/code-coverage-term.yml`, `.github/workflows/code-coverage-html.yml`
 - Create or modify: `.github/workflows/ci.yml` if consolidating jobs
-- Modify: `readme.md` workflow badges if workflow names change
+- Modify: `README.md` workflow badges if workflow names change
 
 **Interfaces:**
 - Consumes: dependency files from Task 1; GUI tests and converter suite from Plans 1 and 2.
@@ -101,7 +101,7 @@
 ### Task 5: Update user and maintainer documentation
 
 **Files:**
-- Modify: `readme.md`, `AGENTS.md`
+- Modify: `README.md`, `AGENTS.md`
 - Create or update: `docs/unit-definitions.md` from the conversion plan
 
 **Interfaces:**

@@ -1,22 +1,22 @@
 # Unit Converter
 
-<img src="assets/brand/icon-128.png" alt="Unit Converter Icon" width="96" align="right" />
+<img src="../assets/brand/icon-128.png" alt="Unit Converter Icon" width="96" align="right" />
 
 [![Cross-Platform Release](https://github.com/palaashatri/unitconverter-tk/actions/workflows/cross-platform-release.yml/badge.svg)](https://github.com/palaashatri/unitconverter-tk/actions/workflows/cross-platform-release.yml)
 [![CI](https://github.com/palaashatri/unitconverter-tk/actions/workflows/ci.yml/badge.svg)](https://github.com/palaashatri/unitconverter-tk/actions/workflows/ci.yml)
 
 A native Tkinter desktop app for quick everyday unit conversions. It runs on Windows, macOS, and Linux, features a custom sculpted 3D brand identity, adheres to Apple Human Interface Guidelines on macOS with a functional menu bar, and keeps preferences and conversion history locally.
 
-[Brand assets and identity specification](assets/brand/README.md)
+[Brand assets and identity specification](../assets/brand/README.md)
 
 ## Screenshots
 
 | Main Window (macOS HIG Design) | Quick Convert & History |
 |:---:|:---:|
-| <img src="assets/screenshots/main-window.png" alt="Main Window" width="500"/> | <img src="assets/screenshots/quick-convert.png" alt="Quick Convert" width="500"/> |
+| <img src="../assets/screenshots/main-window.png" alt="Main Window" width="500"/> | <img src="../assets/screenshots/quick-convert.png" alt="Quick Convert" width="500"/> |
 
 <p align="center">
-  <img src="assets/screenshots/about-dialog.png" alt="About Dialog with 3D Brand Logo" width="420"/>
+  <img src="../assets/screenshots/about-dialog.png" alt="About Dialog with 3D Brand Logo" width="420"/>
   <br/>
   <em>Native macOS About modal dialog featuring the 3D sculpted directional arrow brand emblem</em>
 </p>
@@ -46,7 +46,7 @@ The app remembers decimal precision, scientific notation, the last unit pair use
 | macOS | `~/Library/Application Support/UnitConverter/settings.json` |
 | Windows | `%LOCALAPPDATA%\UnitConverter\settings.json` |
 
-The supported unit definitions and conventions are listed in [docs/unit-definitions.md](docs/unit-definitions.md). This includes U.S. customary cooking measures, thermochemical calories, IT BTU, the distinction between Torr and mmHg, average Gregorian month/year values, and the Mach reference condition.
+The supported unit definitions and conventions are listed in [docs/unit-definitions.md](unit-definitions.md). This includes U.S. customary cooking measures, thermochemical calories, IT BTU, the distinction between Torr and mmHg, average Gregorian month/year values, and the Mach reference condition.
 
 ## Run from source
 
